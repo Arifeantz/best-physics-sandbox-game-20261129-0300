@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — a physics sandbox</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2b1d12; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #3a2417, #241610); }
+  #game { width: min(100vw, 266.67vh); height: min(37.5vw, 100vh); display: block; touch-action: none; box-shadow: 0 12px 48px rgba(0,0,0,.55); border-radius: 6px; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 5; }
+  .panel { background: rgba(43, 24, 12, 0.92); border: 3px solid #e8a93c; border-radius: 14px; padding: 26px 34px; color: #ffeecf; text-align: center; max-width: 560px; box-shadow: 0 16px 60px rgba(0,0,0,.6); }
+  .panel h1 { margin: 0 0 4px; font-size: 44px; letter-spacing: 1px; color: #ffd94a; text-shadow: 0 3px 0 #7a4a12; }
+  .panel h2 { margin: 0 0 8px; font-size: 34px; color: #ffd94a; text-shadow: 0 3px 0 #7a4a12; }
+  .panel p { margin: 8px 0; font-size: 16px; line-height: 1.45; }
+  .panel .tagline { font-size: 18px; color: #ffcf7d; font-weight: 600; }
+  .big-btn { display: inline-block; margin-top: 12px; padding: 12px 34px; font-size: 20px; font-weight: 800; color: #3a2410; background: linear-gradient(180deg, #ffd94a, #e8a93c); border: none; border-radius: 10px; cursor: pointer; box-shadow: 0 4px 0 #9a6a1a; }
+  .big-btn:hover { filter: brightness(1.07); }
+  .big-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #9a6a1a; }
+  .link-btn { background: none; border: none; color: #ffcf7d; text-decoration: underline; cursor: pointer; font-size: 14px; margin-top: 10px; }
+  #howto { text-align: left; font-size: 14px; background: rgba(0,0,0,.25); border-radius: 8px; padding: 10px 14px; margin-top: 12px; }
+  #howto li { margin: 3px 0; }
+  #hud { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 8px; align-items: center; padding: 8px 12px; z-index: 4; background: linear-gradient(180deg, rgba(30,16,8,.85), rgba(30,16,8,0)); color: #ffeecf; pointer-events: none; }
+  #hud .brand { font-weight: 900; font-size: 18px; color: #ffd94a; text-shadow: 0 2px 0 rgba(0,0,0,.5); margin-right: 6px; }
+  #hud .stat { background: rgba(0,0,0,.45); border: 1px solid rgba(255,217,74,.5); border-radius: 8px; padding: 4px 10px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #hud .stat.urgent { color: #ff6b5e; border-color: #ff6b5e; animation: pulse 0.8s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  #hud button { pointer-events: auto; background: #e8a93c; color: #3a2410; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; font-size: 14px; cursor: pointer; }
+  #hud button:disabled { opacity: .45; cursor: default; }
+  #hud .spacer { flex: 1; }
+  #toolbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; z-index: 4; background: rgba(30,16,8,.88); border: 2px solid #e8a93c; border-radius: 12px; padding: 7px 10px; }
+  .tool-btn { background: #5a3a1e; color: #ffeecf; border: 2px solid transparent; border-radius: 8px; padding: 7px 11px; font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .tool-btn:hover { background: #6e4a26; }
+  .tool-btn.active { background: #e8a93c; color: #3a2410; border-color: #ffd94a; }
+  #toolbar .sep { width: 2px; height: 26px; background: rgba(255,217,74,.4); margin: 0 3px; }
+  #toolbar .slider-wrap { display: flex; flex-direction: column; align-items: center; color: #ffeecf; font-size: 11px; font-weight: 700; padding: 0 4px; }
+  #toolbar input[type=range] { width: 90px; accent-color: #e8a93c; }
+  #tool-hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); color: #ffeecf; background: rgba(0,0,0,.55); padding: 3px 12px; border-radius: 20px; font-size: 13px; z-index: 4; pointer-events: none; }
+  body[data-phase="title"] #tool-hint { display: none; }
+  #end-score { font-size: 40px; font-weight: 900; color: #ffd94a; margin: 6px 0; }
+  .kbd { background: rgba(255,255,255,.15); border-radius: 4px; padding: 1px 6px; font-family: monospace; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="Tumbleworks: a physics sandbox. Build a tower, test it with a wrecking ball."></canvas>
+
+  <div id="hud" hidden>
+    <span class="brand">🔧 TUMBLEWORKS</span>
+    <span class="stat">Height <span id="hud-height">0 px</span></span>
+    <span class="stat">Parts <span id="hud-parts">0</span></span>
+    <span class="stat">⏱ <span id="hud-timer">90s</span></span>
+    <span class="spacer"></span>
+    <button id="test-btn">▶ TEST IT!</button>
+    <button id="pause-btn">⏸ Pause</button>
+    <button id="clear-btn">Clear</button>
+    <button id="gravity-btn">🌍 Gravity: ON</button>
+    <button id="wind-btn">💨 Wind: OFF</button>
+    <button id="sound-btn">🔊 Sound: ON</button>
+    <button id="restart-btn">↻ Restart</button>
+  </div>
+
+  <div id="tool-hint">Drag bodies around</div>
+  <div id="toolbar" hidden></div>
+
+  <div id="title-screen" class="overlay">
+    <div class="panel">
+      <h1>🔧 TUMBLEWORKS</h1>
+      <p class="tagline">A physics sandbox in a warm little workshop.</p>
+      <p>Build a tower from crates, planks, balls and chains — then press <b>TEST IT!</b> and watch the wrecking ball decide whether your tower stands or tumbles.</p>
+      <p>Drag parts with the mouse, spawn new ones from the toolbar below. Keys <span class="kbd">1–8</span> pick tools, <span class="kbd">T</span> tests, <span class="kbd">Space</span> pauses, <span class="kbd">G</span> toggles gravity.</p>
+      <button id="play-btn" class="big-btn">▶ PLAY</button><br>
+      <button id="title-howto" class="link-btn">How to play</button>
+      <div id="howto" hidden>
+        <ul>
+          <li><b>Build (90s):</b> stack crates and planks up to the gold TARGET line.</li>
+          <li><b>Test (6s):</b> a wrecking ball swings in. Whatever still stands is your height.</li>
+          <li><b>Score:</b> height above the line + few parts used. Beat your best!</li>
+          <li><b>Free play:</b> bombs, chains, wheels and zero gravity are all yours — no rules, just physics.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="end-screen" class="overlay" hidden>
+    <div class="panel">
+      <h2 id="end-title">💥 TOWER FELL!</h2>
+      <div id="end-score">0 pts</div>
+      <p id="end-detail"></p>
+      <p>Tip: wide bases, overlapping planks and short spans survive the ball. Chains swing — use them as anchors, not walls.</p>
+      <button id="again-btn" class="big-btn">↻ BUILD AGAIN</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
